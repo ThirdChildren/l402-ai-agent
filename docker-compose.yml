@@ -1,0 +1,41 @@
+# docker-compose.yml
+# Run with: docker compose up
+# Full demo with no Lightning node. DEMO_MODE simulates payments.
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    env_file: .env
+    environment:
+      - DEMO_MODE=${DEMO_MODE:-true}
+      - SERVER_HOST=0.0.0.0
+      - SERVER_PORT=8000
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import httpx; httpx.get('http://localhost:8000/health').raise_for_status()",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  agent:
+    build:
+      context: .
+      dockerfile: agent/Dockerfile
+    env_file: .env
+    environment:
+      - DEMO_MODE=${DEMO_MODE:-true}
+      - L402_SERVER_URL=http://server:8000
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    depends_on:
+      server:
+        condition: service_healthy

@@ -1,0 +1,78 @@
+# docker-compose.lnd.yml
+# Overlay for real Lightning payments in regtest.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.lnd.yml up
+
+services:
+  bitcoind:
+    image: lncm/bitcoind:v25.0
+    command: >
+      -regtest
+      -rpcuser=user
+      -rpcpassword=pass
+      -zmqpubrawblock=tcp://0.0.0.0:28332
+      -zmqpubrawtx=tcp://0.0.0.0:28333
+      -fallbackfee=0.0002
+    ports:
+      - "18443:18443"
+    volumes:
+      - bitcoind_data:/data
+
+  lnd-server:
+    image: lightninglabs/lnd:v0.18.3-beta
+    command: >
+      --bitcoin.active
+      --bitcoin.regtest
+      --bitcoin.node=bitcoind
+      --bitcoind.rpchost=bitcoind
+      --bitcoind.rpcuser=user
+      --bitcoind.rpcpass=pass
+      --bitcoind.zmqpubrawblock=tcp://bitcoind:28332
+      --bitcoind.zmqpubrawtx=tcp://bitcoind:28333
+      --restlisten=0.0.0.0:8080
+      --no-macaroons=false
+      --accept-keysend
+    depends_on: [bitcoind]
+    ports:
+      - "8080:8080"
+    volumes:
+      - lnd_server_data:/root/.lnd
+
+  lnd-client:
+    image: lightninglabs/lnd:v0.18.3-beta
+    command: >
+      --bitcoin.active
+      --bitcoin.regtest
+      --bitcoin.node=bitcoind
+      --bitcoind.rpchost=bitcoind
+      --bitcoind.rpcuser=user
+      --bitcoind.rpcpass=pass
+      --bitcoind.zmqpubrawblock=tcp://bitcoind:28332
+      --bitcoind.zmqpubrawtx=tcp://bitcoind:28333
+      --restlisten=0.0.0.0:8080
+      --no-macaroons=false
+    depends_on: [bitcoind]
+    ports:
+      - "8081:8080"
+    volumes:
+      - lnd_client_data:/root/.lnd
+
+  server:
+    environment:
+      - DEMO_MODE=false
+      - SERVER_LND_HOST=http://lnd-server:8080
+    depends_on:
+      lnd-server:
+        condition: service_started
+
+  agent:
+    environment:
+      - DEMO_MODE=false
+      - CLIENT_LND_HOST=http://lnd-client:8080
+    depends_on:
+      lnd-client:
+        condition: service_started
+
+volumes:
+  bitcoind_data:
+  lnd_server_data:
+  lnd_client_data:
